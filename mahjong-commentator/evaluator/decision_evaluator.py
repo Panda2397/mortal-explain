@@ -4,6 +4,7 @@ from evaluator.shanten import tile_to_index
 from evaluator.blocks import analyze_blocks
 from evaluator.dora import analyze_hand_dora
 from evaluator.discard_options import build_discard_options
+from evaluator.defend import analyze_defense_candidate
 from evaluator.yaku_detector import (
     compare_yaku_analyses,
     detect_yaku_opportunities,
@@ -183,6 +184,7 @@ def evaluate_decision(decision: dict) -> dict:
     )
     for result in results:
         discard = result["discard"]
+        result["defense"] = analyze_defense_candidate(decision, discard)
 
         remaining_hand = hand.copy()
         remaining_hand.remove(discard)
@@ -281,7 +283,7 @@ def evaluate_decision(decision: dict) -> dict:
     yaku_discard_recommendations = best_discards_by_yaku(results)
 
     return {
-        "schema_version": "1.4",
+        "schema_version": "1.5",
         "yaku_detector": {
             "version": YAKU_DETECTOR_VERSION,
             "ruleset": "riichi_4p_kuitan_aka",
@@ -320,8 +322,15 @@ def evaluate_decision(decision: dict) -> dict:
         "own_discards": deepcopy(player_discards(decision)),
         "open_melds": open_melds,
         "open_meld_count": open_meld_count,
+        "meld_count_by_player": deepcopy(
+            decision.get("meld_count_by_player", {})
+        ),
         "dora_indicators": decision.get(
             "dora_indicators", []
+        ),
+        "riichi_by_player": deepcopy(decision.get("riichi_by_player", {})),
+        "post_riichi_safe_tiles": deepcopy(
+            decision.get("post_riichi_safe_tiles", {})
         ),
         "current_yaku_analysis": current_yaku_analysis,
 

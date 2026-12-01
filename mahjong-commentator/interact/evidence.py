@@ -181,6 +181,15 @@ def format_turn_summary(decision: dict) -> str:
         f"Decision {decision['turn']} | " + " | ".join(action_parts),
         "Hand: " + " ".join(displayed_hand),
     ]
+    rivers = decision.get("discards_by_player", {})
+    for opponent in range(4):
+        if opponent == decision["player"]:
+            continue
+        discards = rivers.get(opponent, rivers.get(str(opponent), []))
+        hand_lines.append(
+            f"Opponent {opponent} discards: "
+            + (" ".join(discards) if discards else "none")
+        )
     efficiency_lines = [
         f"Efficiency: {actual['shanten']} shanten, "
         f"[{actual_types}] {actual['ukeire']} ukeire",

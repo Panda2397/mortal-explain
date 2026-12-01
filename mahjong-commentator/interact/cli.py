@@ -16,12 +16,14 @@ from interact.evidence import (
     rank_efficiency_discards,
 )
 from interact.session import ReplaySession
+from evaluator.shanten import tile_to_index
 
 
 HELP = """Commands:
   show                 Show hand, efficiency and nearby yaku
   yaku                 Show the current discard's yaku JSON
   candidates           List all discard candidates
+  defense [TILE]       Show defensive evidence for all candidates or one tile
   recommend [N]        Top N efficient discards with yaku and ukeire (default 5)
   compare TILE         Show deterministic comparison evidence for TILE
   common-yaku          Rank discards by nearby yaku routes preserved
@@ -83,6 +85,8 @@ def _colorize_summary(summary: str) -> str:
             lines.append(_paint(line, BOLD, CYAN))
         elif line.startswith("Hand:") or line.startswith("Open melds:"):
             lines.append(_paint(line, CYAN))
+        elif line.startswith("Opponent ") and " discards:" in line:
+            lines.append(_paint(line, BLUE))
         elif line.startswith("Efficiency alternative:"):
             lines.append(_paint(line, BOLD, GREEN))
         elif line.startswith("Efficiency:"):
@@ -196,6 +200,182 @@ def print_recommendations(decision, limit=5):
         print(_paint(line, BOLD, GREEN) if index == 0 else _paint(line, CYAN))
 
 
+def _defense_label_parts(opponent: dict) -> list[tuple[str, str]]:
+    labels = []
+    if opponent.get("genbutsu"):
+        labels.append(("Genbutsu", "genbutsu"))
+    suji = opponent.get("suji", {}).get("status")
+    if suji in {"partial", "full"}:
+        labels.append((f"{suji.title()} Suji", "suji"))
+    if opponent.get("kabe", {}).get("blocked_patterns"):
+        labels.append(("Kabe", "kabe"))
+    if opponent.get("one_chance", {}).get("affected_patterns"):
+        labels.append(("One Chance", "one_chance"))
+    return labels
+
+
+def _colored_defense_term(label: str, kind: str) -> str:
+    styles = {
+        "genbutsu": (BOLD, GREEN),
+        "suji": (BOLD, CYAN),
+        "kabe": (BLUE,),
+        "one_chance": (BOLD, MAGENTA),
+    }
+    return _paint(label, *styles[kind])
+
+
+def _defense_labels(opponent: dict) -> str:
+    parts = _defense_label_parts(opponent)
+    if not parts:
+        return _paint("No detected protection", DIM)
+    return ", ".join(
+        _colored_defense_term(label, kind) for label, kind in parts
+    )
+
+
+def _risk_percent(opponent: dict) -> str:
+    risk = opponent.get("risk_estimate", {}).get("deal_in_probability")
+    return "?" if risk is None else f"{100 * risk:.1f}%"
+
+
+def _plain_defense_labels(opponent: dict) -> str:
+    parts = _defense_label_parts(opponent)
+    return ", ".join(label for label, _ in parts) or "No detected protection"
+
+
+def print_defense(decision, tile=None):
+    candidates = decision.get("all_candidates", [])
+    if tile is None:
+        opponent_ids = [
+            player for player in range(4) if player != decision["player"]
+        ]
+        rows = []
+        for candidate in candidates:
+            by_player = {
+                item["player_id"]: item
+                for item in candidate.get("defense", {}).get("opponents", [])
+            }
+            rows.append((candidate, by_player))
+        widths = [max(4, *(len(item[0]["discard"]) for item in rows))]
+        widths.extend(
+            max(
+                len(f"Opponent {player}"),
+                *(len(f"{_risk_percent(by_player.get(player, {}))} "
+                       f"{_plain_defense_labels(by_player.get(player, {}))}")
+                  for _, by_player in rows),
+            )
+            for player in opponent_ids
+        )
+        header = ["Tile".ljust(widths[0])] + [
+            f"Opponent {player}".ljust(widths[index + 1])
+            for index, player in enumerate(opponent_ids)
+        ]
+        print(" | ".join(header))
+        print(" | ".join("-" * width for width in widths))
+        for candidate, by_player in rows:
+            cells = [candidate["discard"].ljust(widths[0])]
+            for index, player in enumerate(opponent_ids):
+                item = by_player.get(player, {})
+                plain = f"{_risk_percent(item)} {_plain_defense_labels(item)}"
+                padding = widths[index + 1] - len(plain)
+                cells.append(f"{_risk_percent(item)} {_defense_labels(item)}" + " " * padding)
+            print(" | ".join(cells))
+        return
+
+    try:
+        requested = tile_to_index(tile)
+    except ValueError:
+        candidate = None
+    else:
+        candidate = next((
+            item for item in candidates
+            if tile_to_index(item["discard"]) == requested
+        ), None)
+    if candidate is None:
+        print(f"No candidate discard {tile}")
+        return
+    defense = candidate.get("defense")
+    if not defense:
+        print("This processed decision has no defensive analysis; rebuild it or use --log.")
+        return
+    print("---------- | --------------------------------------------------")
+    print(
+        f"Tile: {candidate['discard']} (normalized {defense['normalized_tile']}) | "
+        f"visible={defense['visible_copies']} | "
+        f"unaccounted={defense['unaccounted_copies']}"
+    )
+    for opponent in defense["opponents"]:
+        riichi = opponent["riichi"]
+        status = "accepted" if riichi["accepted"] else (
+            "declared" if riichi["declared"] else "no"
+        )
+        print("---------- | --------------------------------------------------")
+        print(f"Opponent {opponent['player_id']}:")
+        risk = opponent.get("risk_estimate", {})
+        if risk:
+            print(
+                "  Estimated deal-in: "
+                f"{100 * risk['deal_in_probability']:.1f}% "
+                f"(tenpai {100 * risk['tenpai_probability']:.1f}% x "
+                f"danger-if-tenpai {100 * risk['conditional_deal_in_probability']:.1f}%)"
+            )
+            print(
+                f"    Basis: {risk['base_danger_kind']}, "
+                f"{risk['tenpai_basis']}, calls={risk['opponent_meld_count']}; "
+                "Houou heuristic, not calibrated"
+            )
+        print(f"  Riichi: {status}")
+        if riichi["declared"]:
+            print(
+                f"    Declaration: tile={riichi['declaration_tile']} "
+                f"turn={riichi['declaration_turn']}"
+            )
+        genbutsu_value = _paint(
+            "yes" if opponent["genbutsu"] else "no",
+            BOLD, GREEN if opponent["genbutsu"] else DIM,
+        )
+        print(f"  {_paint('Genbutsu', BOLD, GREEN)}: {genbutsu_value}")
+        suji = opponent["suji"]
+        print(
+            f"  {_paint('Suji', BOLD, CYAN)}: "
+            f"{_paint(suji['status'], CYAN)}"
+        )
+        if suji["supporting_tiles"]:
+            print(f"    Supporting tiles: {' '.join(suji['supporting_tiles'])}")
+        kabe = opponent["kabe"]
+        print(
+            "  Kabe: " + (
+                " ".join(kabe["supporting_tiles"])
+                if kabe["supporting_tiles"] else "none"
+            )
+        )
+        for pattern in kabe["blocked_patterns"]:
+            print(
+                f"    Blocked {pattern['kind']}: "
+                f"{'-'.join(pattern['required_tiles'])} "
+                f"by {' '.join(pattern['blocked_by'])}"
+            )
+        one = opponent["one_chance"]
+        print(
+            f"  {_paint('One Chance', BOLD, MAGENTA)}: " + (
+                " ".join(one["supporting_tiles"])
+                if one["supporting_tiles"] else "none"
+            )
+        )
+        for pattern in one["affected_patterns"]:
+            print(
+                f"    Affected {pattern['kind']}: "
+                f"{'-'.join(pattern['required_tiles'])} "
+                f"by {' '.join(pattern['limited_by'])}"
+            )
+        remaining = [
+            "-".join(pattern["required_tiles"])
+            for pattern in kabe["remaining_sequence_patterns"]
+        ]
+        print(f"  Remaining sequence patterns: {', '.join(remaining) or 'none'}")
+    print("---------- | --------------------------------------------------")
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     _set_color_enabled(
@@ -236,6 +416,9 @@ def main(argv=None):
                     print(json.dumps(analysis.get("yaku", {}), indent=2))
             elif command == "candidates":
                 print_candidates(session.current)
+            elif command == "defense":
+                tile = shlex.split(rest)[0] if rest.strip() else None
+                print_defense(session.current, tile)
             elif command in {"recommend", "recommendations"}:
                 limit = int(rest) if rest.strip() else 5
                 if limit < 1:

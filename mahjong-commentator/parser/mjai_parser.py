@@ -27,6 +27,9 @@ class MJAIParser:
         self.known_public_tiles = []
         self.discards_by_player = {player: [] for player in range(4)}
         self.open_melds = []
+        self.meld_count_by_player = {player: 0 for player in range(4)}
+        self.riichi_by_player = self._empty_riichi_state()
+        self.post_riichi_safe_tiles = {player: [] for player in range(4)}
 
         self.turn = 0
         self.round = None
@@ -35,6 +38,18 @@ class MJAIParser:
         self.pending_action = None
 
         self.decisions = []
+
+    @staticmethod
+    def _empty_riichi_state():
+        return {
+            player: {
+                "declared": False,
+                "accepted": False,
+                "declaration_tile": None,
+                "declaration_turn": None,
+            }
+            for player in range(4)
+        }
 
     def start_round(self, event: dict):
         """Initialize the player's state for a new round."""
@@ -50,6 +65,9 @@ class MJAIParser:
         self.known_public_tiles = []
         self.discards_by_player = {player: [] for player in range(4)}
         self.open_melds = []
+        self.meld_count_by_player = {player: 0 for player in range(4)}
+        self.riichi_by_player = self._empty_riichi_state()
+        self.post_riichi_safe_tiles = {player: [] for player in range(4)}
         self.turn = 0
         self.drawn_tile = None
         self.pending_action = None
@@ -114,7 +132,12 @@ class MJAIParser:
                 "discards_by_player": deepcopy(self.discards_by_player),
                 "open_melds": deepcopy(self.open_melds),
                 "open_meld_count": len(self.open_melds),
+                "meld_count_by_player": deepcopy(self.meld_count_by_player),
                 "dora_indicators": self.dora_indicators.copy(),
+                "riichi_by_player": deepcopy(self.riichi_by_player),
+                "post_riichi_safe_tiles": deepcopy(
+                    self.post_riichi_safe_tiles
+                ),
                 
             }
 
@@ -138,6 +161,35 @@ class MJAIParser:
         if tile != "?":
             self.known_public_tiles.append(tile)
             self.discards_by_player.setdefault(actor, []).append(tile)
+            riichi = self.riichi_by_player.get(actor)
+            if (
+                riichi
+                and riichi["declared"]
+                and riichi["declaration_tile"] is None
+            ):
+                riichi["declaration_tile"] = tile
+                riichi["declaration_turn"] = len(
+                    self.discards_by_player[actor]
+                )
+
+            # Once a player's riichi has been accepted, a later discard they
+            # could have won on but passed is permanently safe against that
+            # locked hand.  Only completed, observed discards enter this set.
+            for player, state in self.riichi_by_player.items():
+                if state["accepted"] and player != actor:
+                    self.post_riichi_safe_tiles[player].append(tile)
+
+    def process_reach(self, event: dict):
+        """Record a declaration before its following declaration discard."""
+        actor = event["actor"]
+        self.riichi_by_player[actor]["declared"] = True
+
+    def process_reach_accepted(self, event: dict):
+        """Record that a previously declared riichi was accepted."""
+        actor = event["actor"]
+        state = self.riichi_by_player[actor]
+        state["declared"] = True
+        state["accepted"] = True
 
     def process_call(self, event: dict):
         """
@@ -153,7 +205,10 @@ class MJAIParser:
             if tile != "?":
                 self.known_public_tiles.append(tile)
 
-        if event.get("actor") != self.player_id:
+        actor = event.get("actor")
+        self.meld_count_by_player[actor] = self.meld_count_by_player.get(actor, 0) + 1
+
+        if actor != self.player_id:
             return
 
         called_tile = event.get("pai")
@@ -194,7 +249,11 @@ class MJAIParser:
             if tile and tile != "?":
                 self.known_public_tiles.append(tile)
 
-        if event.get("actor") != self.player_id:
+        actor = event.get("actor")
+        if kan_type != "kakan":
+            self.meld_count_by_player[actor] = self.meld_count_by_player.get(actor, 0) + 1
+
+        if actor != self.player_id:
             return
 
         representative_tile = called_tile or (consumed[0] if consumed else None)
@@ -264,6 +323,12 @@ class MJAIParser:
 
             elif event_type == "dahai":
                 self.process_discard(event)
+
+            elif event_type == "reach":
+                self.process_reach(event)
+
+            elif event_type == "reach_accepted":
+                self.process_reach_accepted(event)
 
             elif event_type in ("chi", "pon"):
                 self.process_call(event)

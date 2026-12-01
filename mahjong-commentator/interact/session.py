@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from evaluator.decision_evaluator import evaluate_decision
+from evaluator.shanten import tile_to_index
 from parser.mjai_parser import extract_decisions, load_mjai_log
 
 
@@ -90,5 +91,9 @@ class ReplaySession:
         return self.current
 
     def candidate(self, discard: str) -> dict | None:
+        try:
+            requested = tile_to_index(discard)
+        except ValueError:
+            return None
         return next((candidate for candidate in self.current["all_candidates"]
-                     if candidate["discard"] == discard), None)
+                     if tile_to_index(candidate["discard"]) == requested), None)

@@ -256,6 +256,21 @@ class EvidenceTests(unittest.TestCase):
 
         self.assertIn("Hand: 2m 9m 3p 1m", summary)
 
+    def test_summary_shows_each_opponent_discard_sequence_under_hand(self):
+        decision = evaluated()
+        decision["discards_by_player"] = {
+            "0": ["9m"], "1": ["1m", "5p"], "2": [], "3": ["E"],
+        }
+
+        summary = format_turn_summary(decision)
+
+        hand_position = summary.index("Hand:")
+        opponent_position = summary.index("Opponent 1 discards: 1m 5p")
+        self.assertGreater(opponent_position, hand_position)
+        self.assertIn("Opponent 2 discards: none", summary)
+        self.assertIn("Opponent 3 discards: E", summary)
+        self.assertNotIn("Opponent 0 discards:", summary)
+
     def test_summary_shows_call_and_open_melds(self):
         decision = evaluated("9m")
         decision["drawn_tile"] = None

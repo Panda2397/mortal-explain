@@ -1,0 +1,70 @@
+"""Typed T1 Arrow schema."""
+
+import pyarrow as pa
+
+
+T1_SCHEMA = pa.schema([
+    pa.field("schema_version", pa.string(), nullable=False),
+    pa.field("split", pa.string(), nullable=False),
+    pa.field("game_id", pa.string(), nullable=False),
+    pa.field("game_hash", pa.string(), nullable=False),
+    pa.field("row_id", pa.string(), nullable=False),
+    pa.field("round_index", pa.int16(), nullable=False),
+    pa.field("event_index", pa.int32(), nullable=False),
+    pa.field("actor", pa.int8(), nullable=False),
+    pa.field("target", pa.int8(), nullable=False),
+    pa.field("turn_number", pa.int8(), nullable=False),
+    pa.field("global_discard_number", pa.int16(), nullable=False),
+    pa.field("target_discard_count", pa.int8(), nullable=False),
+    pa.field("target_open_meld_count", pa.int8(), nullable=False),
+    pa.field("target_nominal_concealed_count", pa.int8(), nullable=False),
+    pa.field("target_chi_count", pa.int8(), nullable=False),
+    pa.field("target_pon_count", pa.int8(), nullable=False),
+    pa.field("target_daiminkan_count", pa.int8(), nullable=False),
+    pa.field("target_ankan_count", pa.int8(), nullable=False),
+    pa.field("target_kakan_count", pa.int8(), nullable=False),
+    pa.field("target_tedashi_count", pa.int8(), nullable=False),
+    pa.field("target_tsumogiri_count", pa.int8(), nullable=False),
+    pa.field("target_tedashi_counts", pa.list_(pa.int8(), 34), nullable=False),
+    pa.field("target_tsumogiri_counts", pa.list_(pa.int8(), 34), nullable=False),
+    pa.field("target_recent_suit_counts", pa.list_(pa.int8(), 4), nullable=False),
+    pa.field("target_recent_terminal_honor_count", pa.int8(), nullable=False),
+    pa.field("target_recent_tsumogiri_count", pa.int8(), nullable=False),
+    pa.field("target_recent_repeated_type_count", pa.int8(), nullable=False),
+    pa.field("target_consecutive_tsumogiri_run", pa.int8(), nullable=False),
+    pa.field("visible_counts", pa.list_(pa.int8(), 34), nullable=False),
+    pa.field("dora_tile_counts", pa.list_(pa.int8(), 34), nullable=False),
+    pa.field("dora_indicator_count", pa.int8(), nullable=False),
+    pa.field("round_wind", pa.string(), nullable=False),
+    pa.field("target_seat_wind", pa.string(), nullable=False),
+    pa.field("target_is_dealer", pa.bool_(), nullable=False),
+    pa.field("other_riichi_count", pa.int8(), nullable=False),
+    pa.field("label_structural_tenpai", pa.int8(), nullable=False),
+])
+
+T2_SCHEMA = pa.schema(list(T1_SCHEMA) + [
+    pa.field("target_discard_present", pa.list_(pa.bool_(), 21), nullable=False),
+    pa.field("target_discard_tile_indices", pa.list_(pa.int8(), 21), nullable=False),
+    pa.field("target_discard_tsumogiri", pa.list_(pa.bool_(), 21), nullable=False),
+])
+
+T3_SCHEMA = pa.schema(list(T2_SCHEMA) + [
+    pa.field("scores_actor_relative", pa.list_(pa.int32(), 4), nullable=False),
+    pa.field("actor_placement", pa.int8(), nullable=False),
+    pa.field("target_placement", pa.int8(), nullable=False),
+    pa.field("actor_score_tied", pa.bool_(), nullable=False),
+    pa.field("target_score_tied", pa.bool_(), nullable=False),
+    pa.field("target_minus_actor_score", pa.int32(), nullable=False),
+    pa.field("actor_gap_above", pa.int32(), nullable=False),
+    pa.field("actor_gap_above_missing", pa.bool_(), nullable=False),
+    pa.field("actor_gap_below", pa.int32(), nullable=False),
+    pa.field("actor_gap_below_missing", pa.bool_(), nullable=False),
+    pa.field("target_gap_above", pa.int32(), nullable=False),
+    pa.field("target_gap_above_missing", pa.bool_(), nullable=False),
+    pa.field("target_gap_below", pa.int32(), nullable=False),
+    pa.field("target_gap_below_missing", pa.bool_(), nullable=False),
+    pa.field("actor_is_dealer", pa.bool_(), nullable=False),
+    pa.field("kyoku", pa.int8(), nullable=False),
+    pa.field("honba", pa.int16(), nullable=False),
+    pa.field("kyotaku", pa.int16(), nullable=False),
+])

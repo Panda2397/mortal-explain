@@ -18,7 +18,8 @@ An existing processed decision file can be opened without reevaluating it:
 python -m interact.cli --decisions data/processed/decisions.json --no-llm
 ```
 
-Useful commands are `show`, `yaku`, `candidates`, `recommend`, `common-yaku`,
+Useful commands are `show`, `yaku`, `candidates`, `defense`, `defense 5m`,
+`recommend`, `common-yaku`,
 `yaku-discard tanyao`, `compare 1m`, `ask ...`, `explain`, `next`,
 `previous`, `turn 5`, `evidence`, `clear`, and `quit`.
 

@@ -176,7 +176,7 @@ class IntegrationTests(unittest.TestCase):
 
     def test_evaluator_adds_detector_schema_and_json_serializes(self):
         result = evaluate_decision(self.source())
-        self.assertEqual(result["schema_version"], "1.4")
+        self.assertEqual(result["schema_version"], "1.5")
         self.assertIn("yakuhai", result["yaku_detector"]["supported_yaku"])
         self.assertIn("pinfu", result["yaku_detector"]["supported_yaku"])
         self.assertIn("current_yaku_analysis", result)
