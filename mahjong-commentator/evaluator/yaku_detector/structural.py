@@ -237,13 +237,20 @@ def _compute_route_distances(
         # and an absent type costs three. The previous formula treated every
         # pair as completed progress and could report one-shanten with no
         # concealed triplets at all.
-        triplet_deficits = sorted(
-            max(0, 3 - counts[index_to_tile(index)])
-            for index in range(34)
+        # The winning hand also needs a head of a different tile type.
+        # Reserve it before choosing the cheapest concealed triplets.
+        tile_counts = sorted(
+            (counts[index_to_tile(index)] for index in range(34)),
+            reverse=True,
         )
-        triplet_draw_floor = max(
-            0, sum(triplet_deficits[:triplets_needed]) - 1
+        required_draws = min(
+            max(0, 2 - head_count) + sum(
+                max(0, 3 - count)
+                for count in (tile_counts[:head] + tile_counts[head + 1:])[:triplets_needed]
+            )
+            for head, head_count in enumerate(tile_counts[:triplets_needed + 1])
         )
+        triplet_draw_floor = max(0, required_draws - 1)
         sanankou_distance = (
             -1 if regular == -1 and concealed_triplets >= 3
             else max(regular, triplet_draw_floor)

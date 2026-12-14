@@ -26,7 +26,7 @@ HELP = """Commands:
   defense [TILE]       Show defensive evidence for all candidates or one tile
   recommend [N]        Top N efficient discards with yaku and ukeire (default 5)
   compare TILE         Show deterministic comparison evidence for TILE
-  common-yaku          Rank discards by nearby yaku routes preserved
+  common-yaku          Rank discards by nearby yaku route estimates
   yaku-discard YAKU    Rank discards for one yaku route
   ask QUESTION         Ask the grounded Ollama coach
   explain              Ask why the actual discard differs from the alternative

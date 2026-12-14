@@ -29,6 +29,20 @@ def ask_data_path(prompt, default, *, must_exist=False):
         return path
 
 
+def ask_player_seat(default=1):
+    """Ask for a human-facing seat number and return its zero-based ID."""
+    while True:
+        raw = input(f"Player seat to analyze (1-4) [{default}]: ").strip()
+        try:
+            seat = int(raw) if raw else default
+        except ValueError:
+            print("Player seat must be a number from 1 to 4.")
+            continue
+        if 1 <= seat <= 4:
+            return seat - 1
+        print("Player seat must be a number from 1 to 4.")
+
+
 def main():
     log_path = ask_data_path(
         "Input MJAI log path under data/",
@@ -39,9 +53,11 @@ def main():
         "Output evaluation path under data/",
         "processed/decisions.json",
     )
+    player_id = ask_player_seat()
 
     events = load_mjai_log(log_path)
-    decisions = extract_decisions(events, player_id=0)
+    decisions = extract_decisions(events, player_id=player_id)
+    print(f"Analyzing player seat {player_id + 1} ({len(decisions)} decisions)")
 
     started = perf_counter()
     evaluations = []

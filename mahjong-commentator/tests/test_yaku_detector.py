@@ -10,6 +10,7 @@ from evaluator.yaku_detector import (
     detect_yaku_routes,
 )
 from evaluator.yaku_detector.tenpai import analyze_tenpai_legality
+from evaluator.yaku_detector.structural import route_distances
 
 
 def analyze(
@@ -516,11 +517,22 @@ class CorrectnessRegressionTests(unittest.TestCase):
         self.assertEqual(routes["sanankou"]["feasibility"], "impossible")
 
     def test_sanankou_does_not_treat_two_pairs_as_one_shanten(self):
-        routes = detect_yaku_routes(self.context([
+        routes = route_distances(self.context([
             "1m", "2m", "3m", "4m", "4m", "5m", "7m", "8m", "9m",
             "1s", "1s", "2s", "3s",
-        ]))["yaku"]
-        self.assertEqual(routes["sanankou"]["shanten"]["value"], 3)
+        ]))
+        self.assertEqual(routes["sanankou"]["shanten"]["value"], 4)
+
+    def test_sanankou_pair_break_in_jade_south_turn_105(self):
+        hand = ["4m", "3m", "9m", "7s", "8p", "4p", "3m", "P",
+                "9s", "9m", "8s", "9m", "P", "5s"]
+        for discard, expected in (("5s", 2), ("3m", 3)):
+            remaining = hand.copy()
+            remaining.remove(discard)
+            route = route_distances(self.context(remaining))["sanankou"]
+            self.assertEqual(
+                route["shanten"], {"value": expected, "measurement": "lower_bound"}
+            )
 
     def test_ankan_preserves_menzen_but_blocks_ryanpeikou(self):
         routes = detect_yaku_routes(self.context(

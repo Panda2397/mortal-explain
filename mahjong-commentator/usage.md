@@ -18,22 +18,18 @@ inference.
 
 ## Treatment differences
 
-| Treatment | What the model receives | What the model must do | What the result measures |
-|---|---|---|---|
-| `python_baseline` | Evaluator evidence through Python only | Nothing; no model is called | Deterministic system quality and speed |
-| `structured_copy` | The correct efficiency verdict, every required reason code, and verified route context | Return the supplied labels and express them as Traditional Chinese prose | JSON/schema adherence, copying reliability, and language quality |
-| `independent_grounded` | Actual and alternative shanten, ukeire, discard identities, and verified route context—but not the correct verdict | Apply the shanten-first/ukeire-second rule, select the verdict and reason codes, then explain it | Independent application of the evaluator's comparison rule |
+| Treatment              | What the model receives                                                                                            | What the model must do                                                                           | What the result measures                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `python_baseline`      | Evaluator evidence through Python only                                                                             | Nothing; no model is called                                                                      | Deterministic system quality and speed                           |
+| `structured_copy`      | The correct efficiency verdict, every required reason code, and verified route context                             | Return the supplied labels and express them as Traditional Chinese prose                         | JSON/schema adherence, copying reliability, and language quality |
+| `independent_grounded` | Actual and alternative shanten, ukeire, discard identities, and verified route context—but not the correct verdict | Apply the shanten-first/ukeire-second rule, select the verdict and reason codes, then explain it | Independent application of the evaluator's comparison rule       |
 
 Example `structured_copy` input:
 
 ```json
 {
   "expected_comparison": "equal_efficiency_distinct_actions",
-  "allowed_reason_codes": [
-    "SAME_SHANTEN",
-    "SAME_UKEIRE",
-    "DISTINCT_ACTIONS"
-  ],
+  "allowed_reason_codes": ["SAME_SHANTEN", "SAME_UKEIRE", "DISTINCT_ACTIONS"],
   "route_context": {
     "actual_best_routes": ["kokushi"],
     "alternative_best_routes": ["kokushi"]
@@ -50,8 +46,8 @@ Example `independent_grounded` input:
 {
   "actual_discard": "2p",
   "alternative_discard": "3s",
-  "actual": {"shanten": 2, "ukeire": 18},
-  "alternative": {"shanten": 1, "ukeire": 12},
+  "actual": { "shanten": 2, "ukeire": 18 },
+  "alternative": { "shanten": 1, "ukeire": 12 },
   "route_context": {
     "actual_best_routes": ["regular"],
     "alternative_best_routes": ["regular"]
@@ -65,6 +61,19 @@ shanten has priority even though its immediate ukeire is smaller.
 Neither LLM treatment independently calculates shanten or ukeire. Neither can
 prove the best overall strategic action because the current evaluator lacks
 complete yaku, value, defense, and opponent-risk evidence.
+
+---
+
+From tenhou.json to mjai
+
+```
+wsl:
+"$HOME/mjai-reviewer/target/release/mjai-reviewer" \
+  --no-review \
+  -i "2026-12-08_Jade_South.json" \
+  --mjai-out "2026-12-08_Jade_South.mjai.jsonl"
+02:20:30.022541 src/main.rs:310 converting to mjai events...
+```
 
 ## 1. Rebuild evaluator decisions
 
@@ -161,13 +170,13 @@ a later run will overwrite an earlier result.
 
 Every LLM `evaluate_models.py` command accepts:
 
-| Parameter | Default | Purpose |
-|---|---:|---|
+| Parameter                |   Default | Purpose                                |
+| ------------------------ | --------: | -------------------------------------- |
 | `--think` / `--no-think` | `--think` | Enable or disable Ollama thinking mode |
-| `--temperature FLOAT` | `0.0` | Sampling randomness |
-| `--seed NUMBER` | `42` | Reproducible sampling seed |
-| `--num-ctx NUMBER` | `8192` | Context-window allocation |
-| `--num-predict NUMBER` | `1024` | Maximum generated tokens |
+| `--temperature FLOAT`    |     `0.0` | Sampling randomness                    |
+| `--seed NUMBER`          |      `42` | Reproducible sampling seed             |
+| `--num-ctx NUMBER`       |    `8192` | Context-window allocation              |
+| `--num-predict NUMBER`   |    `1024` | Maximum generated tokens               |
 
 To compare thinking with non-thinking, run the same model and treatment twice,
 change only `--think` to `--no-think`, and use different output filenames.
@@ -363,18 +372,18 @@ in `test_commentator.py`.
 
 ### Parameter reference
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| `--decisions PATH` | `data/processed/decisions.json` | Processed decision JSON file |
-| `--index NUMBER` | `0` | Zero-based decision index inside the file |
-| `--model NAME` | `qwen3:8b` | Ollama model used for LLM treatments |
-| `--treatment NAME` | `independent_grounded` | `python_baseline`, `structured_copy`, or `independent_grounded` |
-| `--show MODE` | `both` | `commentary`, `raw`, `both`, or `prompt` |
-| `--think` / `--no-think` | `--think` | Enable or disable Ollama thinking mode |
-| `--temperature FLOAT` | `0.0` | Sampling temperature |
-| `--seed NUMBER` | `42` | Sampling seed |
-| `--num-ctx NUMBER` | `8192` | Context-window allocation |
-| `--num-predict NUMBER` | `1024` | Maximum generated tokens |
+| Parameter                | Default                         | Meaning                                                         |
+| ------------------------ | ------------------------------- | --------------------------------------------------------------- |
+| `--decisions PATH`       | `data/processed/decisions.json` | Processed decision JSON file                                    |
+| `--index NUMBER`         | `0`                             | Zero-based decision index inside the file                       |
+| `--model NAME`           | `qwen3:8b`                      | Ollama model used for LLM treatments                            |
+| `--treatment NAME`       | `independent_grounded`          | `python_baseline`, `structured_copy`, or `independent_grounded` |
+| `--show MODE`            | `both`                          | `commentary`, `raw`, `both`, or `prompt`                        |
+| `--think` / `--no-think` | `--think`                       | Enable or disable Ollama thinking mode                          |
+| `--temperature FLOAT`    | `0.0`                           | Sampling temperature                                            |
+| `--seed NUMBER`          | `42`                            | Sampling seed                                                   |
+| `--num-ctx NUMBER`       | `8192`                          | Context-window allocation                                       |
+| `--num-predict NUMBER`   | `1024`                          | Maximum generated tokens                                        |
 
 Show all command-line options:
 
